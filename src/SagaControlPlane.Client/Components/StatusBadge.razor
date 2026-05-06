@@ -1,0 +1,25 @@
+@* StatusBadge — Color-coded pill with pulsing dot for Suspended *@
+
+@{
+    var (cssClass, label) = Status switch
+    {
+        SagaStatus.Pending           => ("pending", "Pending"),
+        SagaStatus.PaymentProcessed  => ("payment-processed", "Payment OK"),
+        SagaStatus.Completed         => ("completed", "Completed"),
+        SagaStatus.Suspended         => ("suspended", "Suspended"),
+        SagaStatus.Compensating      => ("compensating", "Compensating"),
+        SagaStatus.Compensated       => ("compensated", "Compensated"),
+        SagaStatus.Aborted           => ("aborted", "Aborted"),
+        _                            => ("", Status.ToString())
+    };
+}
+
+<span class="status-badge @cssClass">
+    <span class="status-dot"></span>
+    @label
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public SagaStatus Status { get; set; }
+}

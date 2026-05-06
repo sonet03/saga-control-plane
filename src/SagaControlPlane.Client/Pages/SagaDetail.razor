@@ -1,0 +1,191 @@
+@page "/saga/{OrderId}"
+@inject SagaApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Saga @OrderId — Control Plane</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>🔍 Saga Details</h1>
+        <p class="subtitle" style="font-family:var(--font-mono);">@OrderId</p>
+    </div>
+    <div style="display:flex;gap:8px;">
+        <a href="/" class="btn btn-ghost btn-sm">← Back</a>
+        @if (_saga?.Status == SagaStatus.Suspended)
+        {
+            <button class="btn btn-danger" disabled="@_compensating" @onclick="HandleCompensate">
+                @(_compensating ? "⏳ Compensating..." : "🔄 Manual Compensate")
+            </button>
+        }
+    </div>
+</div>
+
+@if (_loading)
+{
+    <div class="empty-state">
+        <div class="loading-spinner"></div>
+        <div class="empty-state-title">Loading saga...</div>
+    </div>
+}
+else if (_saga is null || string.IsNullOrEmpty(_saga.OrderId))
+{
+    <div class="empty-state">
+        <div class="empty-state-icon">🔍</div>
+        <div class="empty-state-title">Saga not found</div>
+        <div class="empty-state-text">No saga exists with ID "@OrderId".</div>
+        <a href="/" class="btn btn-primary">Return to Dashboard</a>
+    </div>
+}
+else
+{
+    @* ── Overview Card ────────────────────────────────────── *@
+    <div class="glass-card" style="margin-bottom:24px;">
+        <div class="card-header">
+            <h3>Overview</h3>
+            <StatusBadge Status="@_saga.Status" />
+        </div>
+        <div class="detail-grid">
+            <div>
+                <div class="detail-field-label">Order ID</div>
+                <div class="detail-field-value mono">@_saga.OrderId</div>
+            </div>
+            <div>
+                <div class="detail-field-label">Amount</div>
+                <div class="detail-field-value">$@_saga.Amount.ToString("N2")</div>
+            </div>
+            <div>
+                <div class="detail-field-label">Product</div>
+                <div class="detail-field-value mono">@(_saga.ProductId ?? "—")</div>
+            </div>
+            <div>
+                <div class="detail-field-label">Quantity</div>
+                <div class="detail-field-value">@_saga.Quantity</div>
+            </div>
+            <div>
+                <div class="detail-field-label">Created</div>
+                <div class="detail-field-value mono">@_saga.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</div>
+            </div>
+            <div>
+                <div class="detail-field-label">Last Updated</div>
+                <div class="detail-field-value mono">@_saga.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss")</div>
+            </div>
+        </div>
+    </div>
+
+    @* ── Error Payload (if Suspended) ────────────────────── *@
+    @if (_saga.Status == SagaStatus.Suspended && !string.IsNullOrEmpty(_saga.ErrorMessage))
+    {
+        <div class="glass-card" style="margin-bottom:24px;border-color:rgba(251,113,133,0.3);">
+            <div class="card-header">
+                <h3>⚠️ Heuristic Failure</h3>
+            </div>
+            <div class="detail-grid">
+                <div>
+                    <div class="detail-field-label">Failed Step</div>
+                    <div class="detail-field-value mono" style="color:var(--accent-rose);">@_saga.FailedStep</div>
+                </div>
+                <div class="detail-full-width">
+                    <div class="detail-field-label">Error Message</div>
+                    <div class="saga-error" style="margin-top:8px;">
+                        <div class="saga-error-message">@_saga.ErrorMessage</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    @* ── FSM Step Timeline ───────────────────────────────── *@
+    <div class="glass-card">
+        <div class="card-header">
+            <h3>📋 FSM Step Timeline</h3>
+        </div>
+        @if (_saga.Steps.Count > 0)
+        {
+            <div class="steps-timeline">
+                @foreach (var step in _saga.Steps)
+                {
+                    var dotClass = step.Status switch
+                    {
+                        "Completed" => "completed",
+                        "Failed" => "failed",
+                        "Started" => "started",
+                        _ => ""
+                    };
+                    var dotIcon = step.Status switch
+                    {
+                        "Completed" => "✓",
+                        "Failed" => "✗",
+                        "Started" => "►",
+                        _ => "•"
+                    };
+                    <div class="step-item">
+                        <div class="step-dot @dotClass">@dotIcon</div>
+                        <div class="step-info">
+                            <div class="step-name">@step.StepName</div>
+                            @if (!string.IsNullOrEmpty(step.Detail))
+                            {
+                                <div class="step-detail">@step.Detail</div>
+                            }
+                            <div class="step-time">@step.Timestamp.ToString("HH:mm:ss.fff")</div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="empty-state" style="padding:24px;">
+                <div class="empty-state-text">No steps recorded yet.</div>
+            </div>
+        }
+    </div>
+}
+
+@* ── Toast ───────────────────────────────────────────────── *@
+@if (_toast is not null)
+{
+    <div class="toast @_toast.Type">@_toast.Message</div>
+}
+
+@code {
+    [Parameter] public string OrderId { get; set; } = string.Empty;
+
+    private SagaSummaryDto? _saga;
+    private bool _loading = true;
+    private bool _compensating;
+    private ToastInfo? _toast;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _saga = await Api.GetSagaAsync(OrderId);
+        _loading = false;
+    }
+
+    private async Task HandleCompensate()
+    {
+        _compensating = true;
+        try
+        {
+            _saga = await Api.CompensateAsync(OrderId);
+            ShowToast("✅ Compensation completed!", "success");
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"❌ Failed: {ex.Message}", "error");
+        }
+        _compensating = false;
+    }
+
+    private void ShowToast(string message, string type)
+    {
+        _toast = new ToastInfo(message, type);
+        StateHasChanged();
+        _ = Task.Delay(4000).ContinueWith(_ =>
+        {
+            InvokeAsync(() => { _toast = null; StateHasChanged(); });
+        });
+    }
+
+    private record ToastInfo(string Message, string Type);
+}

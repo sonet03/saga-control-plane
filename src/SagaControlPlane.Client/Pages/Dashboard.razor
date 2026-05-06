@@ -1,0 +1,160 @@
+@page "/"
+@inject SagaApiClient Api
+
+<PageTitle>Dashboard — Saga Control Plane</PageTitle>
+
+@* ── Page Header ─────────────────────────────────────────── *@
+<div class="page-header">
+    <div>
+        <h1>📊 Saga Dashboard</h1>
+        <p class="subtitle">Monitor and recover distributed transactions</p>
+    </div>
+    <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost btn-sm" @onclick="RefreshSagas">🔄 Refresh</button>
+        <button class="btn btn-primary" @onclick="() => _showCreateDialog = true">
+            ➕ Create Order
+        </button>
+    </div>
+</div>
+
+@* ── Stats Row ───────────────────────────────────────────── *@
+<div class="stats-row">
+    <div class="stat-card">
+        <div class="stat-label">Total Sagas</div>
+        <div class="stat-value text-total">@_sagas.Count</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">🔴 Suspended</div>
+        <div class="stat-value text-suspended">@_sagas.Count(s => s.Status == SagaStatus.Suspended)</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">✅ Completed</div>
+        <div class="stat-value text-completed">@_sagas.Count(s => s.Status == SagaStatus.Completed)</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">⏳ In Progress</div>
+        <div class="stat-value text-pending">@_sagas.Count(s => s.Status is SagaStatus.Pending or SagaStatus.PaymentProcessed or SagaStatus.Compensating)</div>
+    </div>
+</div>
+
+@* ── Saga Grid ───────────────────────────────────────────── *@
+@if (_loading)
+{
+    <div class="empty-state">
+        <div class="loading-spinner"></div>
+        <div class="empty-state-title">Loading sagas...</div>
+    </div>
+}
+else if (_sagas.Count == 0)
+{
+    <div class="empty-state">
+        <div class="empty-state-icon">📋</div>
+        <div class="empty-state-title">No sagas yet</div>
+        <div class="empty-state-text">
+            Create your first order to see the saga orchestration in action.
+            Use <code style="color:var(--accent-rose);">fail-stock</code> in the Order ID to trigger a heuristic failure.
+        </div>
+        <button class="btn btn-primary" @onclick="() => _showCreateDialog = true">
+            ➕ Create First Order
+        </button>
+    </div>
+}
+else
+{
+    <div class="saga-grid">
+        @foreach (var saga in _sagas)
+        {
+            <SagaCard Saga="saga" OnCompensate="HandleCompensate" />
+        }
+    </div>
+}
+
+@* ── Toast Notification ──────────────────────────────────── *@
+@if (_toast is not null)
+{
+    <div class="toast @_toast.Type">@_toast.Message</div>
+}
+
+@* ── Create Order Dialog ─────────────────────────────────── *@
+<CreateOrderDialog IsVisible="@_showCreateDialog"
+                   OnClose="() => _showCreateDialog = false"
+                   OnSubmit="HandleCreateOrder" />
+
+@code {
+    private List<SagaSummaryDto> _sagas = [];
+    private bool _loading = true;
+    private bool _showCreateDialog;
+    private ToastInfo? _toast;
+    private Timer? _refreshTimer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshSagas();
+        // Auto-refresh every 5 seconds
+        _refreshTimer = new Timer(async _ =>
+        {
+            await InvokeAsync(async () =>
+            {
+                await RefreshSagas();
+                StateHasChanged();
+            });
+        }, null, 5000, 5000);
+    }
+
+    private async Task RefreshSagas()
+    {
+        _sagas = await Api.GetAllSagasAsync();
+        _loading = false;
+    }
+
+    private async Task HandleCreateOrder(OrderRequest request)
+    {
+        try
+        {
+            var result = await Api.CreateOrderAsync(request);
+            _showCreateDialog = false;
+            await RefreshSagas();
+
+            if (result?.Status == SagaStatus.Suspended)
+            {
+                ShowToast($"⚠️ Order {request.OrderId} created but SUSPENDED — heuristic failure!", "error");
+            }
+            else
+            {
+                ShowToast($"✅ Order {request.OrderId} created successfully!", "success");
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"❌ Error: {ex.Message}", "error");
+        }
+    }
+
+    private async Task HandleCompensate(string orderId)
+    {
+        try
+        {
+            await Api.CompensateAsync(orderId);
+            await RefreshSagas();
+            ShowToast($"✅ Saga {orderId} compensated successfully!", "success");
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"❌ Compensation failed: {ex.Message}", "error");
+        }
+    }
+
+    private void ShowToast(string message, string type)
+    {
+        _toast = new ToastInfo(message, type);
+        StateHasChanged();
+        _ = Task.Delay(4000).ContinueWith(_ =>
+        {
+            InvokeAsync(() => { _toast = null; StateHasChanged(); });
+        });
+    }
+
+    public void Dispose() => _refreshTimer?.Dispose();
+
+    private record ToastInfo(string Message, string Type);
+}

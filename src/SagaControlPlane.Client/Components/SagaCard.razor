@@ -1,0 +1,64 @@
+@* ═══════════════════════════════════════════════════════════
+   SagaCard — Reusable card displaying a single saga's state.
+   Shows status badge, order info, error payload, and actions.
+   ═══════════════════════════════════════════════════════════ *@
+
+<div class="saga-card @(Saga.Status == SagaStatus.Suspended ? "suspended" : "")">
+    <div class="saga-card-header">
+        <div>
+            <div class="saga-order-id">@Saga.OrderId</div>
+        </div>
+        <StatusBadge Status="@Saga.Status" />
+    </div>
+
+    <div class="saga-amount">$@Saga.Amount.ToString("N2")</div>
+
+    <div class="saga-meta">
+        @if (!string.IsNullOrEmpty(Saga.ProductId))
+        {
+            <span class="saga-meta-item">📦 @Saga.ProductId</span>
+        }
+        @if (Saga.Quantity > 0)
+        {
+            <span class="saga-meta-item">🔢 Qty: @Saga.Quantity</span>
+        }
+        <span class="saga-meta-item">🕐 @Saga.CreatedAt.ToString("HH:mm:ss")</span>
+    </div>
+
+    @if (Saga.Status == SagaStatus.Suspended && !string.IsNullOrEmpty(Saga.ErrorMessage))
+    {
+        <div class="saga-error">
+            <div class="saga-error-label">⚠️ Error at: @Saga.FailedStep</div>
+            <div class="saga-error-message">@Saga.ErrorMessage</div>
+        </div>
+    }
+
+    <div class="saga-card-actions">
+        <a href="/saga/@Saga.OrderId" class="btn btn-ghost btn-sm">View Details</a>
+        @if (Saga.Status == SagaStatus.Suspended)
+        {
+            <button class="btn btn-danger btn-sm"
+                    disabled="@IsCompensating"
+                    @onclick="OnCompensateClicked">
+                @(IsCompensating ? "⏳ Compensating..." : "🔄 Manual Compensate")
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required SagaSummaryDto Saga { get; set; }
+
+    [Parameter]
+    public EventCallback<string> OnCompensate { get; set; }
+
+    private bool IsCompensating { get; set; }
+
+    private async Task OnCompensateClicked()
+    {
+        IsCompensating = true;
+        await OnCompensate.InvokeAsync(Saga.OrderId);
+        IsCompensating = false;
+    }
+}

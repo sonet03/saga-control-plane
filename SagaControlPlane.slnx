@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SagaControlPlane.Abstractions/SagaControlPlane.Abstractions.csproj" />
+    <Project Path="src/SagaControlPlane.Client/SagaControlPlane.Client.csproj" />
+    <Project Path="src/SagaControlPlane.Grains/SagaControlPlane.Grains.csproj" />
+    <Project Path="src/SagaControlPlane.Silo/SagaControlPlane.Silo.csproj" />
+  </Folder>
+</Solution>

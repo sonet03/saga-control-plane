@@ -1,0 +1,84 @@
+@* ═══════════════════════════════════════════════════════════
+   CreateOrderDialog — Modal form for creating a new order saga.
+   Includes hint about "fail-stock" trigger for heuristic failure.
+   ═══════════════════════════════════════════════════════════ *@
+
+@if (IsVisible)
+{
+    <div class="modal-backdrop" @onclick="Close">
+        <div class="modal-panel" @onclick:stopPropagation="true">
+            <h2 class="modal-title">🆕 Create New Order Saga</h2>
+
+            <EditForm Model="@_request" OnValidSubmit="Submit">
+                <div class="form-group">
+                    <label class="form-label" for="orderId">Order ID</label>
+                    <InputText id="orderId" class="form-input" @bind-Value="_request.OrderId"
+                               placeholder="e.g., order-123 or order-fail-stock-456" />
+                    <div class="form-hint">
+                        💡 Include <code>fail-stock</code> in the ID to trigger a heuristic failure
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="amount">Amount ($)</label>
+                    <InputNumber id="amount" class="form-input" @bind-Value="_request.Amount"
+                                 placeholder="99.99" />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="productId">Product ID</label>
+                    <InputText id="productId" class="form-input" @bind-Value="_request.ProductId"
+                               placeholder="e.g., PROD-001" />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="quantity">Quantity</label>
+                    <InputNumber id="quantity" class="form-input" @bind-Value="_request.Quantity"
+                                 placeholder="1" />
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-ghost" @onclick="Close">Cancel</button>
+                    <button type="submit" class="btn btn-primary" disabled="@_submitting">
+                        @(_submitting ? "⏳ Creating..." : "🚀 Create Order")
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<OrderRequest> OnSubmit { get; set; }
+
+    private OrderRequestForm _request = new();
+    private bool _submitting;
+
+    private async Task Submit()
+    {
+        _submitting = true;
+        var request = new OrderRequest
+        {
+            OrderId = _request.OrderId,
+            Amount = _request.Amount,
+            ProductId = _request.ProductId,
+            Quantity = _request.Quantity
+        };
+        await OnSubmit.InvokeAsync(request);
+        _request = new OrderRequestForm();
+        _submitting = false;
+    }
+
+    private async Task Close() => await OnClose.InvokeAsync();
+
+    // Mutable form model (OrderRequest is immutable record)
+    private class OrderRequestForm
+    {
+        public string OrderId { get; set; } = $"order-{Guid.NewGuid().ToString()[..8]}";
+        public decimal Amount { get; set; } = 99.99m;
+        public string ProductId { get; set; } = "PROD-001";
+        public int Quantity { get; set; } = 1;
+    }
+}

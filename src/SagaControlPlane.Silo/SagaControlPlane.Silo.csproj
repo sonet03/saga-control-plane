@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Orleans.Server" Version="10.1.0" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\SagaControlPlane.Abstractions\SagaControlPlane.Abstractions.csproj" />
+        <ProjectReference Include="..\SagaControlPlane.Grains\SagaControlPlane.Grains.csproj" />
+        <ProjectReference Include="..\SagaControlPlane.Client\SagaControlPlane.Client.csproj" />
+    </ItemGroup>
+
+</Project>

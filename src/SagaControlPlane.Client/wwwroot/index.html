@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Saga Control Plane — Transaction Recovery Dashboard</title>
+    <meta name="description" content="Interactive Distributed Transaction Recovery system using the Orchestration Saga pattern. Monitor and recover suspended sagas with manual compensating transactions." />
+    <base href="/" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link href="css/app.css" rel="stylesheet" />
+    <link href="SagaControlPlane.Client.styles.css" rel="stylesheet" />
+</head>
+<body>
+    <div id="app">
+        <!-- Loading screen while WASM initializes -->
+        <div class="loading-screen">
+            <div class="loading-content">
+                <div class="loading-spinner"></div>
+                <h1 class="loading-title">Saga Control Plane</h1>
+                <p class="loading-subtitle">Initializing transaction recovery dashboard...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui" class="blazor-error">
+        An unhandled error has occurred.
+        <a href="/" class="blazor-error-link">Reload</a>
+        <span class="blazor-error-dismiss" onclick="this.parentElement.style.display='none'">🗙</span>
+    </div>
+
+    <script src="_framework/blazor.webassembly.js"></script>
+</body>
+</html>
